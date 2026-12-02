@@ -245,6 +245,10 @@
   .cell .em i{font-style:normal;font-size:8px;color:var(--mut);margin-left:1px;letter-spacing:0}
   .fld{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line2)}
   .fld:last-of-type{border-bottom:0}
+  .tw{display:flex;align-items:center;gap:6px}
+  .nowb{min-height:38px;padding:0 12px;border:0;border-radius:10px;background:var(--pt);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer}
+  .nowb:active{opacity:.75}
+  .nowb[hidden]{display:none}
   .fk{font-size:12.5px;font-weight:700;color:var(--ink2)}
   .fld input.ft{width:116px;text-align:center;font-size:15px;font-weight:800;padding:7px 4px;border:1px solid var(--line);border-radius:10px;background:#fff}
   .mode{font-size:11px;font-weight:800;padding:8px 12px;border-radius:999px;background:var(--line2);color:var(--ink2)}
@@ -431,7 +435,7 @@
       </div>
     </div>
     <div id="workFields">
-      <div class="fld"><span class="fk">출근</span><input type="time" id="inTime" step="900" class="ft"></div>
+      <div class="fld"><span class="fk">출근</span><span class="tw"><input type="time" id="inTime" step="900" class="ft"><button type="button" class="nowb" id="nowIn">출근 클릭</button></span></div>
       <div class="fld"><span class="fk"><span id="otLabel">잔업</span><span class="tag" id="planPill">자동</span></span>
         <div class="stepper">
           <button id="otMinus" type="button" aria-label="15분 줄이기">−</button>
@@ -439,7 +443,7 @@
           <button id="otPlus" type="button" aria-label="15분 늘리기">+</button>
         </div>
       </div>
-      <div class="fld"><span class="fk">퇴근</span><input type="time" id="outTime" step="900" class="ft"></div>
+      <div class="fld"><span class="fk">퇴근</span><span class="tw"><input type="time" id="outTime" step="900" class="ft"><button type="button" class="nowb" id="nowOut">퇴근 클릭</button></span></div>
       <div class="hlblock" id="hlBlock">
         <div class="fld"><span class="fk">시간연차</span>
           <div class="stepper">
@@ -1497,6 +1501,25 @@ function punch(){
   });
 }
 
+/* 시트 안 출근/퇴근 클릭: 지금 시각을 그 칸에 넣고 바로 저장 */
+function nowPunch(which){
+  if(!curKey) return;
+  var k=curKey, now=nowHHMM(), r=S.days[k]||{};
+  var snap=JSON.stringify(r);
+  delete r.leave; delete r.ot;
+  r.mode='time';
+  if(which==='in'){ r.in=now; delete r.out; }
+  else{
+    if(!r.in) r.in=q('inTime').value||S.defaultIn;
+    r.out=now;
+  }
+  S.days[k]=r; save(); paintSheet(); renderAll();
+  toastAction((which==='in'?'출근 ':'퇴근 ')+now+' 기록',function(){
+    if(snap==='{}') delete S.days[k]; else S.days[k]=JSON.parse(snap);
+    save(); if(curKey===k) paintSheet(); renderAll();
+  });
+}
+
 /* ================= 날짜 시트 (한 화면) ================= */
 function sheetModeDefault(k){
   var r=S.days[k]||{};
@@ -1580,6 +1603,9 @@ function paintSheet(){
 
   q('inTime').value=inT;
   q('outTime').value=outT;
+  var nowOk=(k===todayKey()&&!isOff&&!planMode);
+  q('nowIn').hidden=!nowOk;
+  q('nowOut').hidden=!nowOk;
   q('hlBlock').style.display=isOff?'none':'';
   var hEl=q('hlVal');
   hEl.value=hl>0?String(hl):'0';
@@ -1947,6 +1973,8 @@ function bind(){
   q('planReset').addEventListener('click',resetPlan);
   q('inTime').addEventListener('change',function(){ applyIn(this.value); });
   q('outTime').addEventListener('change',function(){ applyOut(this.value); });
+  q('nowIn').addEventListener('click',function(){ nowPunch('in'); });
+  q('nowOut').addEventListener('click',function(){ nowPunch('out'); });
   q('otPlus').addEventListener('click',function(){ bump(0.25); });
   q('otMinus').addEventListener('click',function(){ bump(-0.25); });
   q('otVal').addEventListener('change',function(){
