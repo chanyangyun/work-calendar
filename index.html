@@ -1506,6 +1506,7 @@ function nowPunch(which){
   if(!curKey) return;
   var k=curKey, now=nowHHMM(), r=S.days[k]||{};
   var snap=JSON.stringify(r);
+  sheetMode='record';
   delete r.leave; delete r.ot;
   r.mode='time';
   if(which==='in'){ r.in=now; delete r.out; }
@@ -1524,6 +1525,7 @@ function nowPunch(which){
 function sheetModeDefault(k){
   var r=S.days[k]||{};
   if(r.leave||r.mode) return 'record';
+  if(k===todayKey()) return 'record';   /* 오늘은 출근·퇴근 클릭을 바로 쓰게 기록 화면으로 */
   if(manualPlan(k)!==null) return 'plan';
   return k>todayKey()?'plan':'record';
 }
@@ -1603,7 +1605,7 @@ function paintSheet(){
 
   q('inTime').value=inT;
   q('outTime').value=outT;
-  var nowOk=(k===todayKey()&&!isOff&&!planMode);
+  var nowOk=(k===todayKey()&&!isOff);
   q('nowIn').hidden=!nowOk;
   q('nowOut').hidden=!nowOk;
   q('hlBlock').style.display=isOff?'none':'';
