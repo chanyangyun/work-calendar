@@ -435,7 +435,7 @@
       </div>
     </div>
     <div id="workFields">
-      <div class="fld"><span class="fk">출근</span><span class="tw"><input type="time" id="inTime" step="900" class="ft"><button type="button" class="nowb" id="nowIn">출근 클릭</button></span></div>
+      <div class="fld"><span class="fk">출근</span><span class="tw"><input type="text" id="inTime" class="ft" inputmode="numeric" maxlength="5" placeholder="08:00" autocomplete="off" aria-label="출근 시각 (예: 0830)"><button type="button" class="nowb" id="nowIn">출근 클릭</button></span></div>
       <div class="fld"><span class="fk"><span id="otLabel">잔업</span><span class="tag" id="planPill">자동</span></span>
         <div class="stepper">
           <button id="otMinus" type="button" aria-label="15분 줄이기">−</button>
@@ -443,7 +443,7 @@
           <button id="otPlus" type="button" aria-label="15분 늘리기">+</button>
         </div>
       </div>
-      <div class="fld"><span class="fk">퇴근</span><span class="tw"><input type="time" id="outTime" step="900" class="ft"><button type="button" class="nowb" id="nowOut">퇴근 클릭</button></span></div>
+      <div class="fld"><span class="fk">퇴근</span><span class="tw"><input type="text" id="outTime" class="ft" inputmode="numeric" maxlength="5" placeholder="17:00" autocomplete="off" aria-label="퇴근 시각 (예: 0830)"><button type="button" class="nowb" id="nowOut">퇴근 클릭</button></span></div>
       <div class="hlblock" id="hlBlock">
         <div class="fld"><span class="fk">시간연차</span>
           <div class="stepper">
@@ -1501,6 +1501,18 @@ function punch(){
   });
 }
 
+/* 직접 친 시각 → HH:MM. 830·0830·8:30·8.30·17 모두 받는다 */
+function parseTyped(v){
+  v=String(v||'').trim().replace(/[.\s]/g,':');
+  var h,m,mt=v.match(/^(\d{1,2}):(\d{1,2})$/);
+  if(mt){ h=+mt[1]; m=+mt[2]; }
+  else if(/^\d{1,4}$/.test(v)){
+    if(v.length<=2){ h=+v; m=0; }
+    else{ h=+v.slice(0,v.length-2); m=+v.slice(-2); }
+  }else return null;
+  if(h>23||m>59) return null;
+  return pad(h)+':'+pad(m);
+}
 /* 시트 안 출근/퇴근 클릭: 지금 시각을 그 칸에 넣고 바로 저장 */
 function nowPunch(which){
   if(!curKey) return;
@@ -1973,8 +1985,17 @@ function bind(){
   q('workBack').addEventListener('click',backToWork);
   q('modePill').addEventListener('click',toggleMode);
   q('planReset').addEventListener('click',resetPlan);
-  q('inTime').addEventListener('change',function(){ applyIn(this.value); });
-  q('outTime').addEventListener('change',function(){ applyOut(this.value); });
+  function typedTime(el,fn){
+    el.addEventListener('focus',function(){ this.select(); });
+    el.addEventListener('keydown',function(e){ if(e.key==='Enter') this.blur(); });
+    el.addEventListener('change',function(){
+      var t=parseTyped(this.value);
+      if(t===null){ if(this.value.trim()) toast('시각은 0830, 8:30, 17처럼 넣어 주세요'); if(curKey) paintSheet(); return; }
+      this.value=t; fn(t);
+    });
+  }
+  typedTime(q('inTime'),applyIn);
+  typedTime(q('outTime'),applyOut);
   q('nowIn').addEventListener('click',function(){ nowPunch('in'); });
   q('nowOut').addEventListener('click',function(){ nowPunch('out'); });
   q('otPlus').addEventListener('click',function(){ bump(0.25); });
