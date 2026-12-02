@@ -122,6 +122,10 @@
   .cell .v.leave{color:var(--ok)}
   .cell .p.over{color:var(--neg);font-size:9px}
   .cell .p.dday{color:#A25E16}
+  .cell.dday{border-color:#E5484D;background:#FFF1F1}
+  .cell.dday .n{color:#E5484D}
+  .cell .p.dday.auto,.cell .dtag{color:#E5484D;font-weight:800}
+  .cell .dtag{position:absolute;left:0;right:0;bottom:3px;font-size:8.5px;letter-spacing:-.3px;text-align:center}
   .cell.limit::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--neg);opacity:.9}
   .cell .p{font-size:9.5px;font-weight:700;color:#AEB8C6;white-space:nowrap;letter-spacing:-.3px}
   .cell .p.long{font-size:8.5px;letter-spacing:-.5px}
@@ -517,6 +521,23 @@ var SEED2={};
 /* 3차 초기값 — 12/1에 시간연차 5시간 (이미 그 날 값이 있으면 건드리지 않는다) */
 var SEED3_KEY='', SEED3_HL=0;
 var ANN_START='2026-12-01';   // 잔여 연차 차감은 이 날 이후 기록만 센다
+/* 법정 공휴일(대체공휴일 포함). 달력에서 ‘공휴일’로 기록한 날도 공휴일로 본다 */
+var KR_HOLIDAYS={
+  '2026-01-01':1,'2026-02-16':1,'2026-02-17':1,'2026-02-18':1,'2026-03-01':1,'2026-03-02':1,
+  '2026-05-05':1,'2026-05-24':1,'2026-05-25':1,'2026-06-03':1,'2026-06-06':1,'2026-08-15':1,'2026-08-17':1,
+  '2026-09-24':1,'2026-09-25':1,'2026-09-26':1,'2026-10-03':1,'2026-10-05':1,'2026-10-09':1,'2026-12-25':1,
+  '2027-01-01':1,'2027-02-06':1,'2027-02-07':1,'2027-02-08':1,'2027-02-09':1,'2027-03-01':1,'2027-05-05':1,
+  '2027-05-13':1,'2027-06-06':1,'2027-08-15':1,'2027-08-16':1,'2027-09-14':1,'2027-09-15':1,'2027-09-16':1,
+  '2027-10-03':1,'2027-10-04':1,'2027-10-09':1,'2027-10-11':1,'2027-12-25':1,'2027-12-27':1
+};
+function isHoliday(k){ var r=S.days[k]; return !!KR_HOLIDAYS[k]||!!(r&&r.leave==='공휴일'); }
+/* 월급날(21일)이 있는 주(일~토)의 금요일. 그 날이 공휴일이면 한 주씩 앞 금요일로 */
+function autoDday(y,m){
+  var d21=new Date(y,m,21);
+  var fri=addD(d21,5-d21.getDay());
+  for(var i=0;i<6&&isHoliday(ymd(fri));i++) fri=addD(fri,-7);
+  return ymd(fri);
+}
 var LEAVE_TYPES=['연차','반차','휴무','공휴일','보건휴가'];
 var EMOJIS=['🍜','🍼','👨‍👩‍👧','🎵','🚗','🏕️','🍀','😊','✅','❗','🎂','🏃','💊','🛒','📞','✈️','🌙','☀️','🌧️','🍺','🎬','🎁','💰','🐶','❤️','👍','🔥','🎉'];
 var WD=['일','월','화','수','목','금','토'];
@@ -1242,7 +1263,7 @@ function renderSummary(){
   el.mFc.innerHTML='<i>'+(t.total?signedHM(t.total):'0시간')+'</i> → <b>'+signedHM(fc.expect)+'</b> · <b>'+won(fc.pay)+'</b>';
 }
 
-function dayCell(k,d,todayK,plans,limits,marks,manual){
+function dayCell(k,d,todayK,plans,limits,marks,manual,ddayK){
   var rec=S.days[k]||null;
   var v=dayOt(k);
   var pm=(uiMode()==='plan');
@@ -1314,6 +1335,11 @@ function dayCell(k,d,todayK,plans,limits,marks,manual){
     inner+='<div class="p dday">'+ESC(marks[k])+'</div>';
     aria+=' '+marks[k];
   }
+  if(k===ddayK){
+    cls+=' dday';
+    if(!(marks&&marks[k])) inner+='<div class="dtag">D-DAY</div>';
+    aria+=' D-DAY';
+  }
   if(selected) inner+='<span class="ck" aria-hidden="true">✓</span>';
   return '<button class="'+cls+'" data-key="'+k+'" aria-label="'+aria+'"'+(pm?' aria-pressed="'+(selected?'true':'false')+'"':'')+'>'+inner+'</button>';
 }
@@ -1324,6 +1350,7 @@ function renderGrid(){
   var offset=first.getDay();   // 일요일 시작
   var last=new Date(y,m+1,0).getDate();
   var tk=todayKey();
+  var ddayK=autoDday(y,m);
   var ms=weekModel(y,m);
   var plans={},limits={},manual={};
   ms.forEach(function(w){
@@ -1335,7 +1362,7 @@ function renderGrid(){
   for(var i=0;i<offset;i++) html+='<div class="cell empty"></div>';
   for(var d=1;d<=last;d++){
     var dt=new Date(y,m,d);
-    html+=dayCell(y+'-'+pad(m+1)+'-'+pad(d),dt,tk,plans,limits,S.marks,manual);
+    html+=dayCell(y+'-'+pad(m+1)+'-'+pad(d),dt,tk,plans,limits,S.marks,manual,ddayK);
   }
   var tail=(7-((offset+last)%7))%7;
   for(var j=0;j<tail;j++) html+='<div class="cell empty"></div>';
