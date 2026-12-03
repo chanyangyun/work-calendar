@@ -195,9 +195,9 @@
   .sheet{position:fixed;inset:0;background:rgba(24,29,38,.34);z-index:60;display:none;align-items:flex-end}
   .sheet.on{display:flex}
   .panel{width:100%;max-width:520px;margin:0 auto;background:#fff;border-radius:20px 20px 0 0;
-         padding:8px 16px calc(70px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+         padding:8px 16px calc(70px + env(safe-area-inset-bottom));max-height:85vh;max-height:calc(100dvh - 64px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch}
   .grab{width:38px;height:4px;border-radius:3px;background:#DFE3E9;margin:2px auto 6px}
-  .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;margin:0 -16px 8px;padding:6px 16px;position:sticky;top:-8px;background:#fff;z-index:2}
   .sheet-head h3{margin:0;font-size:15px;font-weight:800;letter-spacing:-.4px}
   .sheet-head .donebtn{font-size:12.5px;font-weight:800;color:var(--pt);background:var(--pt-soft);padding:8px 13px;border-radius:10px}
   .sheet-head .x{width:32px;height:32px;border-radius:50%;background:var(--line2);color: var(--ink2);font-size:18px;line-height:1;display:grid;place-items:center}
