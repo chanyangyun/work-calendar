@@ -248,6 +248,10 @@
   .tw{display:flex;align-items:center;gap:6px}
   .nowb{min-height:38px;padding:0 12px;border:0;border-radius:10px;background:var(--pt);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer}
   .nowb:active{opacity:.75}
+  .nowb.ta{background:#e8892b}
+  .tab0{min-height:38px;width:38px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink2);font-size:18px;font-weight:800}
+  .tab0:disabled{opacity:.35}
+  .tasub{display:block;font-size:11.5px;font-weight:600;color:var(--mut);margin-top:2px}
   .nowb[hidden]{display:none}
   .fk{font-size:12.5px;font-weight:700;color:var(--ink2)}
   .fld input.ft{width:116px;text-align:center;font-size:15px;font-weight:800;padding:7px 4px;border:1px solid var(--line);border-radius:10px;background:#fff}
@@ -444,6 +448,7 @@
         </div>
       </div>
       <div class="fld"><span class="fk">퇴근</span><span class="tw"><input type="text" id="outTime" class="ft" inputmode="numeric" maxlength="5" placeholder="17:00" autocomplete="off" aria-label="퇴근 시각 (예: 0830)"><button type="button" class="nowb" id="nowOut">퇴근 클릭</button></span></div>
+      <div class="fld" id="taRow"><span class="fk">테아<small class="tasub" id="taSub"></small></span><span class="tw"><button type="button" class="tab0" id="taMinus" aria-label="테아 한 번 빼기">−</button><button type="button" class="nowb ta" id="taPlus">테아 −10분</button></span></div>
       <div class="hlblock" id="hlBlock">
         <div class="fld"><span class="fk">시간연차</span>
           <div class="stepper">
@@ -940,6 +945,13 @@ function hourlyLeaveOf(k){
   var r=S.days[k];
   return (r&&isNum(r.hourlyLeave))?r1(r.hourlyLeave):0;
 }
+/* 그날의 테아(테이크아웃) 차감 시간. 한 번에 10분, 쉬는 날은 0 */
+var TA_MIN=10;
+function taCount(k){
+  var r=S.days[k];
+  return (r&&!r.leave&&isNum(r.ta)&&r.ta>0)?r.ta:0;
+}
+function taOf(k){ return taCount(k)*TA_MIN/60; }
 /* 그날의 잔업(부호 있음). 근무 기록이 없으면 null
    인정 근무 = 실제 근무(점심 제외) + 시간연차 → 소정근무와의 차이 */
 function dayOt(k){
@@ -950,11 +962,12 @@ function dayOt(k){
     if(r.leave==='반차') return r1(-(S.dayHours/2)+hl);   // 반차는 반나절 근무로 본다
     return null;                                          // 연차·휴무·공휴일·보건휴가는 0 (마이너스로 세지 않음)
   }
-  if(r.mode==='ot'&&isNum(r.ot)) return r1(r.ot+hl);
+  var ta=taOf(k);
+  if(r.mode==='ot'&&isNum(r.ot)) return r1(r.ot+hl-ta);
   if(r.mode==='time'&&r.in&&r.out){
     var span=spanH(r.in,r.out);
     var net=span-(span>=5?S.lunch:0);   // 4시간 근무면 점심을 빼지 않는다
-    return r1(net+hl-S.dayHours);
+    return r1(net+hl-ta-S.dayHours);
   }
   return null;                            // 실제 근무 기록이 없으면 시간연차만으로 계산하지 않는다
 }
@@ -1501,6 +1514,16 @@ function punch(){
   });
 }
 
+/* 테아: 누를 때마다 근무 10분 차감 (잔업에서 빠진다) */
+function setTa(d){
+  if(!curKey) return;
+  var k=curKey, r=S.days[k]||{};
+  var n=Math.max(0,taCount(k)+d);
+  if(n>0) r.ta=n; else delete r.ta;
+  if(Object.keys(r).length) S.days[k]=r; else delete S.days[k];
+  save(); paintSheet(); renderAll();
+  toast(n>0?('테아 '+n+'번 · '+hm(n*TA_MIN/60)+' 뺐어요'):'테아 차감을 없앴어요');
+}
 /* 직접 친 시각 → HH:MM. 830·0830·8:30·8.30·17 모두 받는다 */
 function parseTyped(v){
   v=String(v||'').trim().replace(/[.\s]/g,':');
@@ -1561,10 +1584,11 @@ function sheetValue(){
   var r=S.days[curKey]||{};
   var hl=hourlyLeaveOf(curKey);
   if(r.leave) return r.leave==='반차'?r1(-(S.dayHours/2)+hl):null;
-  if(r.mode==='ot'&&isNum(r.ot)) return r1(r.ot+hl);
+  var ta=taOf(curKey);
+  if(r.mode==='ot'&&isNum(r.ot)) return r1(r.ot+hl-ta);
   if(r.mode==='time'&&r.in&&r.out){
     var v=otFor(r.in,r.out);
-    return v===null?null:r1(v+hl);
+    return v===null?null:r1(v+hl-ta);
   }
   return null;
 }
@@ -1574,6 +1598,7 @@ function paintSheet(){
   var planMode=(sheetMode==='plan'&&!isOff);
   var info=planInfo(k);
   var hl=hourlyLeaveOf(k);
+  var ta=taOf(k), taTxt=ta>0?(' − 테아 '+hm(ta)):'';
   var inT,outT,h=0,calc='',warn=false;
 
   if(isOff){
@@ -1598,17 +1623,17 @@ function paintSheet(){
     else outT='';
     h=sheetValue(); if(h===null) h=0;
     if(pendingOut){
-      calc='출근 <b>'+inT+'</b>'+(hl>0?' · 시간연차 <b>'+hm(hl)+'</b>':'')+' · 퇴근을 넣으면 잔업이 계산돼요';
+      calc='출근 <b>'+inT+'</b>'+(hl>0?' · 시간연차 <b>'+hm(hl)+'</b>':'')+(ta>0?' · 테아 <b>'+hm(ta)+'</b>':'')+' · 퇴근을 넣으면 잔업이 계산돼요';
     }else if(directOt){
-      calc=(hl>0)
-        ? ('근무 기준 잔업 <b>'+signedHM(r.ot)+'</b> + 시간연차 <b>'+hm(hl)+'</b> = 잔업 <b>'+signedHM(r1(r.ot+hl))+'</b>')
+      calc=(hl>0||ta>0)
+        ? ('근무 기준 잔업 <b>'+signedHM(r.ot)+'</b>'+(hl>0?' + 시간연차 <b>'+hm(hl)+'</b>':'')+taTxt+' = 잔업 <b>'+signedHM(r1(r.ot+hl-ta))+'</b>')
         : ('잔업 <b>'+signedHM(h)+'</b>으로 직접 넣은 기록이에요');
     }else{
       var span=spanBetween(inT,outT||defaultOutTime());
       var lunch=(span>=5)?S.lunch:0;
-      var net=r1(span-lunch);
+      var net=r1(span-lunch-ta);
       var tot=r1(net+hl);
-      calc='<b>'+inT+'</b> → <b>'+(outT||defaultOutTime())+'</b> · '+hm(span)+' − 점심 '+hm(lunch)+' = 근무 '+hm(net)
+      calc='<b>'+inT+'</b> → <b>'+(outT||defaultOutTime())+'</b> · '+hm(span)+' − 점심 '+hm(lunch)+taTxt+' = 근무 '+hm(net)
           +(hl>0?' + 시간연차 '+hm(hl)+' = '+hm(tot):'')
           +' → 잔업 <b>'+signedHM(r1(tot-S.dayHours))+'</b>';
     }
@@ -1620,6 +1645,10 @@ function paintSheet(){
   var nowOk=(k===todayKey()&&!isOff);
   q('nowIn').hidden=!nowOk;
   q('nowOut').hidden=!nowOk;
+  var tc=taCount(k);
+  q('taRow').style.display=(isOff||planMode)?'none':'';
+  q('taSub').textContent=tc>0?(tc+'번 · '+hm(ta)+' 빼는 중'):'한 번 누를 때마다 10분 빼요';
+  q('taMinus').disabled=tc<=0;
   q('hlBlock').style.display=isOff?'none':'';
   var hEl=q('hlVal');
   hEl.value=hl>0?String(hl):'0';
@@ -1769,7 +1798,7 @@ function recordSetH(h){
   if(!curKey) return;
   var k=curKey, r=S.days[k]||{};
   if(!isNum(h)) h=0;
-  var base=r1(h-hourlyLeaveOf(k));   /* 화면의 잔업은 시간연차를 포함 → 근무 기준으로 돌린다 */
+  var base=r1(h-hourlyLeaveOf(k)+taOf(k));   /* 화면의 잔업은 시간연차를 포함 → 근무 기준으로 돌린다 */
   if(base>12) base=12;
   if(base<-S.dayHours) base=-S.dayHours;
   var inT=q('inTime').value||S.defaultIn;
@@ -1795,7 +1824,7 @@ function applyIn(t){
   if(sheetMode==='plan'&&!r.leave){ planSet(planInfo(k).h,t); return; }
   var h=sheetValue(); if(h===null) h=0;
   var keepOut=(r.mode==='time'&&r.in&&!r.out);
-  var o=outFor(t,r1(h-hourlyLeaveOf(k)));
+  var o=outFor(t,r1(h-hourlyLeaveOf(k)+taOf(k)));
   r.mode='time'; r.in=t;
   if(keepOut) delete r.out; else r.out=o.out;
   delete r.leave; delete r.ot;
@@ -1998,6 +2027,8 @@ function bind(){
   typedTime(q('outTime'),applyOut);
   q('nowIn').addEventListener('click',function(){ nowPunch('in'); });
   q('nowOut').addEventListener('click',function(){ nowPunch('out'); });
+  q('taPlus').addEventListener('click',function(){ setTa(1); });
+  q('taMinus').addEventListener('click',function(){ setTa(-1); });
   q('otPlus').addEventListener('click',function(){ bump(0.25); });
   q('otMinus').addEventListener('click',function(){ bump(-0.25); });
   q('otVal').addEventListener('change',function(){
