@@ -660,6 +660,7 @@ function sanitize(o){
       if(typeof r.out==='string') rec.out=r.out;
       if(isNum(r.ot)) rec.ot=r.ot;
       if(isNum(r.hourlyLeave)&&r.hourlyLeave>0) rec.hourlyLeave=r1(Math.min(24,r.hourlyLeave));
+      if(isNum(r.ta)&&r.ta>0) rec.ta=Math.min(60,Math.round(r.ta));   /* 테아 횟수 */
       if(LEAVE_TYPES.indexOf(r.leave)>=0) rec.leave=r.leave;
       else if(r.leave===true) rec.leave='연차';
       if(typeof r.otDay==='boolean') rec.otDay=r.otDay;
@@ -1746,7 +1747,7 @@ function paintSheet(){
   tipEl.className='tip'+(warn2?' warn':'');
   q('sheetDel').style.display=S.days[k]?'':'none';
   if(S.days[k]){
-    var hasBody=!!(r.mode||r.leave||isNum(r.ot)||r.plan!==undefined||r.otDay!==undefined||r.in||r.out||isNum(r.hourlyLeave));
+    var hasBody=!!(r.mode||r.leave||isNum(r.ot)||r.plan!==undefined||r.otDay!==undefined||r.in||r.out||isNum(r.hourlyLeave)||isNum(r.ta));
     q('sheetDel').textContent=hasBody?'이 날 기록 지우기':'이 날 스티커 지우기';
   }
 
