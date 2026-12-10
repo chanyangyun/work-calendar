@@ -1842,7 +1842,7 @@ function applyOut(t){
     var cut=false,short=false;
     if(h<0){ h=0; short=true; }
     if(h>cap+0.001){ h=cap; cut=true; }
-    h=r1(Math.round(h*4)/4);
+    h=r1(Math.round(h*60)/60);   /* 직접 친 퇴근 시각은 분 단위 그대로 (15분 단위로 자르면 17:01이 16:59로 바뀌었다) */
     r.plan=h; r.planIn=inT;
     delete r.planSrc;
     S.days[k]=r; save(); paintSheet(); renderAll();
